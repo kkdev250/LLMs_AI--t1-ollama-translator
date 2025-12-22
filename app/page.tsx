@@ -1,4 +1,6 @@
 import Image from "next/image";
+import { Suspense } from "react";
+import OllamaResponse from "./components/OllamaResponse";
 
 export default function Home() {
   return (
@@ -33,6 +35,18 @@ export default function Home() {
             </a>{" "}
             center.
           </p>
+          <Suspense
+            fallback={
+              <div className="mt-4">
+                <strong>Ollama response:</strong>
+                <div className="mt-2 text-zinc-800 dark:text-zinc-200">
+                  Loading...
+                </div>
+              </div>
+            }
+          >
+            <OllamaResponse />
+          </Suspense>
         </div>
         <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
           <a
