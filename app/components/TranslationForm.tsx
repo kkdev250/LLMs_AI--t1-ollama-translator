@@ -2,9 +2,20 @@
 
 import { useState } from "react";
 
+const SUPPORTED_LANGUAGES = [
+  { label: "Polish", value: "Polish" },
+  { label: "English", value: "English" },
+  { label: "German", value: "German" },
+  { label: "Italian", value: "Italian" },
+  { label: "Spanish", value: "Spanish" },
+  { label: "French", value: "French" },
+  { label: "Other", value: "other" },
+];
+
 export default function TranslationForm() {
   const [text, setText] = useState("");
-  const [targetLanguage, setTargetLanguage] = useState("");
+  const [targetLanguage, setTargetLanguage] = useState(SUPPORTED_LANGUAGES[0].value);
+  const [customLanguage, setCustomLanguage] = useState("");
   const [translation, setTranslation] = useState("");
   const [controller, setController] = useState<AbortController | null>(null);
   const [loading, setLoading] = useState(false);
@@ -19,12 +30,15 @@ export default function TranslationForm() {
     if (controller) controller.abort();
     const abortController = new AbortController();
     setController(abortController);
+
+    const languageToUse = targetLanguage === "other" ? customLanguage : targetLanguage;
+
     try {
       if (streaming) {
         const res = await fetch("/api/translate-stream", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text, targetLanguage }),
+          body: JSON.stringify({ text, targetLanguage: languageToUse }),
           signal: abortController.signal,
         });
         if (!res.body) throw new Error("No response body");
@@ -42,7 +56,7 @@ export default function TranslationForm() {
         const res = await fetch("/api/translate", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text, targetLanguage }),
+          body: JSON.stringify({ text, targetLanguage: languageToUse }),
           signal: abortController.signal,
         });
         if (!res.ok) throw new Error("Translation failed");
@@ -69,13 +83,27 @@ export default function TranslationForm() {
         rows={10}
       />
       <label className="font-medium">Target language:</label>
-      <input
+      <select
         className="border rounded p-2"
         value={targetLanguage}
         onChange={e => setTargetLanguage(e.target.value)}
-        placeholder="e.g. French"
         required
-      />
+      >
+        {SUPPORTED_LANGUAGES.map(lang => (
+          <option key={lang.value} value={lang.value}>
+            {lang.label}
+          </option>
+        ))}
+      </select>
+      {targetLanguage === "other" && (
+        <input
+          className="border rounded p-2"
+          value={customLanguage}
+          onChange={e => setCustomLanguage(e.target.value)}
+          placeholder="Enter target language"
+          required
+        />
+      )}
       <div className="flex items-center gap-2">
         <input
           type="checkbox"
