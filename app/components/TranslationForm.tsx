@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { translateText } from "../actions/ollamaActions";
+// import { translateText } from "../actions/ollamaActions";
 
 export default function TranslationForm() {
   const [text, setText] = useState("");
   const [targetLanguage, setTargetLanguage] = useState("");
   const [translation, setTranslation] = useState("");
+  const [controller, setController] = useState<AbortController | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -15,13 +16,33 @@ export default function TranslationForm() {
     setLoading(true);
     setError("");
     setTranslation("");
+    if (controller) controller.abort();
+    const abortController = new AbortController();
+    setController(abortController);
     try {
-      const result = await translateText({ text, targetLanguage });
-      setTranslation(result);
-    } catch {
+      const res = await fetch("/api/translate-stream", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, targetLanguage }),
+        signal: abortController.signal,
+      });
+      if (!res.body) throw new Error("No response body");
+      const reader = res.body.getReader();
+      let fullText = "";
+      const decoder = new TextDecoder();
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const chunk = decoder.decode(value);
+        fullText += chunk;
+        setTranslation(fullText);
+      }
+    } catch (err) {
+      console.log("Translation error:", err);
       setError("Translation failed. Please try again.");
     } finally {
       setLoading(false);
+      setController(null);
     }
   }
 
@@ -33,6 +54,7 @@ export default function TranslationForm() {
         value={text}
         onChange={e => setText(e.target.value)}
         required
+        rows={10}
       />
       <label className="font-medium">Target language:</label>
       <input
