@@ -10,6 +10,7 @@ export default function TranslationForm() {
   const [controller, setController] = useState<AbortController | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [streaming, setStreaming] = useState(true); // streaming toggle
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -20,22 +21,34 @@ export default function TranslationForm() {
     const abortController = new AbortController();
     setController(abortController);
     try {
-      const res = await fetch("/api/translate-stream", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, targetLanguage }),
-        signal: abortController.signal,
-      });
-      if (!res.body) throw new Error("No response body");
-      const reader = res.body.getReader();
-      let fullText = "";
-      const decoder = new TextDecoder();
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        const chunk = decoder.decode(value);
-        fullText += chunk;
-        setTranslation(fullText);
+      if (streaming) {
+        const res = await fetch("/api/translate-stream", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text, targetLanguage }),
+          signal: abortController.signal,
+        });
+        if (!res.body) throw new Error("No response body");
+        const reader = res.body.getReader();
+        let fullText = "";
+        const decoder = new TextDecoder();
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          const chunk = decoder.decode(value);
+          fullText += chunk;
+          setTranslation(fullText);
+        }
+      } else {
+        const res = await fetch("/api/translate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text, targetLanguage }),
+          signal: abortController.signal,
+        });
+        if (!res.ok) throw new Error("Translation failed");
+        const data = await res.json();
+        setTranslation(data.translation);
       }
     } catch (err) {
       console.log("Translation error:", err);
@@ -64,6 +77,15 @@ export default function TranslationForm() {
         placeholder="e.g. French"
         required
       />
+      <div className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          id="streaming-toggle"
+          checked={streaming}
+          onChange={e => setStreaming(e.target.checked)}
+        />
+        <label htmlFor="streaming-toggle">Enable streaming</label>
+      </div>
       <button
         type="submit"
         className="bg-black text-white rounded px-4 py-2 font-semibold hover:bg-zinc-800 disabled:opacity-50"
