@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-// import { translateText } from "../actions/ollamaActions";
 
 export default function TranslationForm() {
   const [text, setText] = useState("");
@@ -10,7 +9,7 @@ export default function TranslationForm() {
   const [controller, setController] = useState<AbortController | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [streaming, setStreaming] = useState(true); // streaming toggle
+  const [streaming, setStreaming] = useState(true);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
