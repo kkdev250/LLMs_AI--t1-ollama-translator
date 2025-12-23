@@ -6,7 +6,8 @@ export async function translateText({ text, targetLanguage }: { text: string; ta
   const prompt = `Translate to ${targetLanguage}, return only translated text. If there are several options choose only one you recommend. Do not embrace the translated text with quotation marks. The sentence to translate is:\n"${text}"`
   const response = await ollama.generate({
     model: "gemma3:1b-it-qat",
-    prompt
+    prompt,
+    stream: false,
   });
   return response.response;
 }
@@ -17,7 +18,11 @@ export async function* translateTextStream({ text, targetLanguage }: { text: str
     model: "gemma3:1b-it-qat",
     messages: [
       { role: "system", content: instruction },
-      { role: "user", content: text }],
+      { role: "user", content: text }
+    ],
+    options: {
+      temperature: 0.2,
+    },
     stream: true,
   });
   for await (const part of stream) {
