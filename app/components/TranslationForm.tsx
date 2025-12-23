@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Spinner from "./Spinner";
 
 const SUPPORTED_LANGUAGES = [
   { label: "Polish", value: "Polish" },
@@ -24,6 +25,7 @@ export default function TranslationForm() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (loading) return;
     setLoading(true);
     setError("");
     setTranslation("");
@@ -33,6 +35,7 @@ export default function TranslationForm() {
 
     const languageToUse = targetLanguage === "other" ? customLanguage : targetLanguage;
 
+    let aborted = false;
     try {
       if (streaming) {
         const res = await fetch("/api/translate-stream", {
@@ -46,7 +49,13 @@ export default function TranslationForm() {
         let fullText = "";
         const decoder = new TextDecoder();
         while (true) {
-          const { done, value } = await reader.read();
+          let done, value;
+          try {
+            ({ done, value } = await reader.read());
+          } catch {
+            aborted = true;
+            break;
+          }
           if (done) break;
           const chunk = decoder.decode(value);
           fullText += chunk;
@@ -64,11 +73,22 @@ export default function TranslationForm() {
         setTranslation(data.translation);
       }
     } catch (err) {
-      console.log("Translation error:", err);
-      setError("Translation failed. Please try again.");
+      if (err instanceof DOMException && err.name === "AbortError") {
+        aborted = true;
+      } else {
+        console.log("Translation error:", err);
+        setError("Translation failed. Please try again.");
+      }
     } finally {
-      setLoading(false);
-      setController(null);
+      if (!aborted) {
+        setLoading(false);
+        setController(null);
+      } else {
+        setTimeout(() => {
+          setLoading(false);
+          setController(null);
+        }, 0);
+      }
     }
   }
 
@@ -114,11 +134,20 @@ export default function TranslationForm() {
         <label htmlFor="streaming-toggle">Enable streaming</label>
       </div>
       <button
-        type="submit"
-        className="bg-black text-white rounded px-4 py-2 font-semibold hover:bg-zinc-800 disabled:opacity-50"
-        disabled={loading}
+        type={loading ? "button" : "submit"}
+        className={`rounded px-4 py-2 font-semibold disabled:opacity-50 
+          ${loading ? "bg-zinc-400 text-white hover:bg-zinc-500" : "bg-black text-white hover:bg-zinc-800"}`}
+        onClick={loading ? () => {
+          controller?.abort();
+        } : undefined}
+        disabled={loading && !controller}
       >
-        {loading ? "Translating..." : "Translate"}
+        {loading ? (
+          <span className="flex items-center justify-center gap-2 w-full">
+            <Spinner />
+            <span className="block">Stop</span>
+          </span>
+        ) : "Translate"}
       </button>
       {error && <div className="text-red-600">{error}</div>}
       {translation && (
