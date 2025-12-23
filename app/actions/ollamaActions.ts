@@ -31,10 +31,15 @@ export async function* translateTextStream({ text, targetLanguage, model }: { te
 }
 
 export async function getAvailableModels() {
-  const res = await fetch("http://localhost:11434/api/tags");
-  if (!res.ok) {
-    throw new Error("Failed to fetch models");
-  }
-  const data = await res.json();
-  return data.models;
+  const result = await ollama.list();
+  return result.models;
 }
+
+// export async function getAvailableModels() {
+//   const res = await fetch("http://localhost:11434/api/tags");
+//   if (!res.ok) {
+//     throw new Error("Failed to fetch models");
+//   }
+//   const data = await res.json();
+//   return data.models;
+// }
